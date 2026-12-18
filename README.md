@@ -62,6 +62,25 @@ python -m ruff check hiveshift tests
 
 Use `python -m hiveshift.experiment --publish` with the default parameters to regenerate the local benchmark JSON and replay. This command only writes files to `web/`.
 
+### How much does a larger fleet help?
+
+On this floor, **100 robots using nearest pickup completed 1,070 orders**, about 92% of the 1,167 orders completed by 160 robots using FIFO. That makes the dispatch rule worth testing before expanding the fleet.
+
+| Fleet and raw data | Orders with FIFO | Orders with nearest pickup | Orders per robot with nearest pickup | Time spent waiting with nearest pickup |
+|:--|--:|--:|--:|--:|
+| [50 robots](docs/fleet-50.json) | 434.4 | 535.4 | 10.71 | 3.1% |
+| [100 robots](web/benchmark.json) | 810.8 | 1,070.0 | 10.70 | 6.0% |
+| [160 robots](docs/fleet-160.json) | 1,167.4 | 1,529.2 | 9.56 | 9.2% |
+
+These are means over five 600-second runs per configuration, using the seeds above. Waiting time is the share of all robot-ticks spent unable to move toward a destination. With nearest pickup, increasing the fleet from 100 to 160 raised throughput by 42.9% while waiting grew from 6.0% to 9.2%. The starting fleet and initial queue size vary with fleet size. This comparison does not isolate the cause of the slowdown or predict equipment costs.
+
+Reproduce the two additional fleet sizes with the same defaults.
+
+```bash
+python -m hiveshift.experiment --robots 50
+python -m hiveshift.experiment --robots 160
+```
+
 ## Architecture
 
 ```mermaid

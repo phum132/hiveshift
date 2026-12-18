@@ -1,0 +1,137 @@
+{
+  "robots": 160,
+  "seconds": 600,
+  "seeds": [
+    7,
+    19,
+    42,
+    81,
+    113
+  ],
+  "runs": {
+    "nearest": [
+      {
+        "seed": 7,
+        "done": 1500,
+        "meters": 83501,
+        "waits": 8906,
+        "cycles": 145,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 66.14
+      },
+      {
+        "seed": 19,
+        "done": 1500,
+        "meters": 82165,
+        "waits": 8904,
+        "cycles": 149,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 65.13
+      },
+      {
+        "seed": 42,
+        "done": 1597,
+        "meters": 83817,
+        "waits": 8868,
+        "cycles": 139,
+        "checks": 600,
+        "max_stall": 4,
+        "lead": 63.62
+      },
+      {
+        "seed": 81,
+        "done": 1527,
+        "meters": 83565,
+        "waits": 8857,
+        "cycles": 151,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 65.79
+      },
+      {
+        "seed": 113,
+        "done": 1522,
+        "meters": 82770,
+        "waits": 8732,
+        "cycles": 136,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 65.39
+      }
+    ],
+    "fifo": [
+      {
+        "seed": 7,
+        "done": 1156,
+        "meters": 84850,
+        "waits": 7783,
+        "cycles": 140,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 86.07
+      },
+      {
+        "seed": 19,
+        "done": 1147,
+        "meters": 83207,
+        "waits": 7797,
+        "cycles": 145,
+        "checks": 600,
+        "max_stall": 2,
+        "lead": 83.99
+      },
+      {
+        "seed": 42,
+        "done": 1216,
+        "meters": 85298,
+        "waits": 7280,
+        "cycles": 143,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 82.51
+      },
+      {
+        "seed": 81,
+        "done": 1169,
+        "meters": 84820,
+        "waits": 7575,
+        "cycles": 147,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 84.54
+      },
+      {
+        "seed": 113,
+        "done": 1149,
+        "meters": 84351,
+        "waits": 7831,
+        "cycles": 138,
+        "checks": 600,
+        "max_stall": 3,
+        "lead": 85.71
+      }
+    ]
+  },
+  "avg": {
+    "nearest": {
+      "done": 1529.2,
+      "meters": 83163.6,
+      "waits": 8853.4,
+      "cycles": 144,
+      "checks": 600,
+      "max_stall": 3.2,
+      "lead": 65.21
+    },
+    "fifo": {
+      "done": 1167.4,
+      "meters": 84505.2,
+      "waits": 7653.2,
+      "cycles": 142.6,
+      "checks": 600,
+      "max_stall": 2.8,
+      "lead": 84.56
+    }
+  }
+}
