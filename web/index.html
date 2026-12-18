@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d1219" />
+    <title>HiveShift · Fleet simulation</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <strong class="brand"
+        ><svg viewBox="0 0 42 40" width="38" height="38" fill="currentColor">
+          <path
+            d="m21 1 16 9-7 4-9-5-9 5-7-4zM4 14l7 4v10l8 5v7L4 31zm34 0-7 4v10l-8 5v7l15-9zM21 13l7 4v8l-7 4-7-4v-8z"
+          /></svg
+        >HiveShift</strong
+      >
+      <nav>
+        <button class="current"><i data-lucide="boxes"></i>Simulation</button
+        ><button id="bench"><i data-lucide="chart-no-axes-combined"></i>Benchmark</button>
+      </nav>
+      <div class="grow"></div>
+      <small id="connection"><b></b>Connecting</small
+      ><button id="guide" title="Guide" aria-label="Guide">
+        <i data-lucide="circle-help"></i>
+      </button>
+    </header>
+    <main>
+      <section id="viewport">
+        <div class="floattop">
+          <div>
+            <div class="eyebrow"><i data-lucide="warehouse"></i> FACILITY 01</div>
+            <h1>Fulfillment floor</h1>
+          </div>
+          <div class="toggles">
+            <button id="paths" class="active" title="Toggle route previews">
+              <i data-lucide="route"></i>Routes</button
+            ><button id="heat" title="Cumulative occupancy">
+              <i data-lucide="flame"></i>Heatmap
+            </button>
+          </div>
+        </div>
+        <div id="world"></div>
+        <div id="message">Initializing 3D floor…</div>
+        <div id="hover"></div>
+        <div class="tools">
+          <button id="iso" class="active" title="Isometric view"><i data-lucide="box"></i></button
+          ><button id="topview" title="Overhead view"><i data-lucide="grid-2-x-2"></i></button>
+          <hr />
+          <button id="plus" title="Zoom in"><i data-lucide="plus"></i></button
+          ><button id="minus" title="Zoom out"><i data-lucide="minus"></i></button
+          ><button id="fit" title="Fit floor"><i data-lucide="scan"></i></button>
+        </div>
+        <div class="legend" id="legend">
+          <span><b class="sq"></b>Storage</span><span><b class="sq dock"></b>Dispatch</span
+          ><span><b class="sq port"></b>Charging bay</span>
+        </div>
+        <div class="legend" id="heatkey" hidden>Low traffic <em></em> High traffic</div>
+        <div id="inspector" hidden></div>
+        <div class="transport">
+          <button id="play" title="Play / Pause (Space)"><i data-lucide="pause"></i></button
+          ><button id="step" title="Single tick (.)"><i data-lucide="step-forward"></i></button
+          ><button id="reset" title="Restart at tick zero"><i data-lucide="rotate-ccw"></i></button>
+          <div class="sep"></div>
+          <div class="stamp"><label>SIM TIME</label><strong id="clock">00:00:00</strong></div>
+          <div class="grow"></div>
+          <div class="speeds">
+            <button data-speed="1">1×</button><button data-speed="2" class="active">2×</button
+            ><button data-speed="4">4×</button><button data-speed="8">8×</button>
+          </div>
+          <div class="sep"></div>
+          <button id="enlarge" title="Fullscreen"><i data-lucide="maximize"></i></button>
+        </div>
+      </section>
+      <aside>
+        <div class="head">
+          <h2>Fleet overview</h2>
+          <button id="settings" title="Configure run">
+            <i data-lucide="sliders-horizontal"></i>
+          </button>
+        </div>
+        <div class="numbers">
+          <div>
+            <label><i data-lucide="bot"></i> Robots</label><strong id="robots">–</strong>
+          </div>
+          <div>
+            <label><i data-lucide="package-check"></i> Delivered</label
+            ><strong id="delivered">–</strong>
+          </div>
+        </div>
+        <div class="block">
+          <div class="row">
+            <h3>Throughput</h3>
+            <small>Last 60 s</small>
+          </div>
+          <div class="rate"><strong id="rate">–</strong> orders/min</div>
+          <svg id="spark" viewBox="0 0 300 72" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
+                <stop stop-color="#4befc6" stop-opacity=".32" />
+                <stop offset="1" stop-color="#4befc6" stop-opacity=".01" />
+              </linearGradient>
+            </defs>
+            <path d="M0 12H300M0 37H300M0 62H300" stroke="#29323e" stroke-dasharray="3 4" />
+            <path id="area" fill="url(#fill)" />
+            <path
+              id="trace"
+              stroke="#57edc8"
+              stroke-width="2"
+              stroke-linejoin="round"
+              fill="none"
+            />
+            <circle id="latest" cx="296" cy="0" r="3.4" fill="#79fada" />
+          </svg>
+        </div>
+        <div class="block">
+          <h3>Robot states</h3>
+          <div id="strip"></div>
+          <div id="states"></div>
+        </div>
+        <div class="block">
+          <div class="row">
+            <h3>Planner</h3>
+            <small id="policy"></small>
+          </div>
+          <div class="stat">Routing <b>A* + PIBT</b></div>
+          <div class="stat">Distance traveled <b id="dist">–</b></div>
+          <div class="stat">Charge cycles <b id="cycles">–</b></div>
+          <div class="safe">
+            <i data-lucide="shield-check"></i><span id="safe">Waiting for engine</span>
+          </div>
+        </div>
+        <div class="block log">
+          <h3>Activity</h3>
+          <div id="events"></div>
+        </div>
+      </aside>
+    </main>
+    <dialog id="dialog">
+      <div class="head">
+        <h2 id="title"></h2>
+        <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

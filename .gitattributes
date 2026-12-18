@@ -1,0 +1,10 @@
+* text=auto
+*.py text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cmd text eol=crlf
+*.bin binary
+*.woff2 binary
+*.png binary
+*.mp4 binary
+web/vendor.js linguist-vendored=true

@@ -1,0 +1,105 @@
+# HiveShift
+
+**How much does the dispatch rule matter when the robots use the same path planner?** HiveShift lets you run a warehouse with up to 160 autonomous mobile robots, inspect individual decisions, and replay paired experiments.
+
+[18-second walkthrough](docs/walkthrough.mp4) · [Case study](docs/case-study.pdf) · [Raw benchmark](web/benchmark.json) · [Design notes](docs/architecture.md) · [คู่มือภาษาไทย](docs/quickstart-th.md)
+
+![HiveShift dashboard with one hundred robots navigating a 3D warehouse](docs/overview.png)
+
+In five paired runs with 100 robots, nearest-pickup dispatch completed **32.0% more orders** than FIFO. Robots also spent **12.1% more ticks waiting**. The distance traveled barely changed. This is a result for one simulated floor under continuous demand.
+
+## Try the simulator
+
+Use Python 3.11–3.13 and a browser with WebGL 2. The browser assets are bundled. No Node.js setup is needed to run the simulator.
+
+**Windows** · Extract the repository, then double-click `Run-HiveShift.cmd`. The first launch creates a local virtual environment and installs dependencies. Close the server with Ctrl+C.
+
+**macOS or Linux** · From the repository root, run
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m hiveshift
+```
+
+For a fixed address or headless use, run `python -m hiveshift --port 8000 --no-browser` and open [localhost:8000](http://127.0.0.1:8000/). The server binds to loopback and gives every WebSocket a separate simulation.
+
+### A 60-second tour
+
+1. Select an orange robot or click a delivery event. Hit **Track robot** and watch its battery, order and target change.
+2. Toggle **Routes**. A sampled subset shows up to six planned cells, while the selected robot shows up to fourteen in white. A priority conflict can change the next move.
+3. Choose the overhead view and turn on **Heatmap**. The colors show how often cells have been occupied since tick zero. A hot spot can be a busy lane or a stationary charging robot.
+4. Open the settings icon next to **Fleet overview**, switch to FIFO and keep seed 42. Compare two runs at the same tick. The initial live view has 90 warm-up ticks. Reset and new runs start at tick zero.
+5. Open **Benchmark** to inspect the recorded comparison or download its JSON. Playback speed affects wall time only.
+
+Drag to orbit, right-drag to pan and scroll to zoom. Press **Space** to pause and **.** to step a single tick.
+
+![Occupancy heatmap from a live run](docs/traffic.png)
+
+## Experiment
+
+Both policies use the same floor, initial fleet, seeded stream of pickup/drop pairs, energy model and motion planner. Each starts from tick zero with no warm-up. A permanent backlog replenishes as work is assigned, so faster runs consume a longer prefix of the order stream. Nearest pickup uses Manhattan distance and switches to the oldest job once its age reaches 50 ticks.
+
+| Mean per 600-second run | Nearest pickup | FIFO |
+|:--|--:|--:|
+| Completed orders | **1,070.0** | 810.8 |
+| Mean order lead time | **65.28 s** | 85.62 s |
+| Travel | 54.17 km | 54.55 km |
+| Waiting robot-ticks | 3,581.6 | **3,195.8** |
+| Full recharges | 96.4 | 95.4 |
+
+Seeds were 7, 19, 42, 81 and 113. Each run checked 600 transitions. All ten runs finished without a vertex or edge-swap violation. Lead time includes queueing and is measured only for delivered orders. Wait ticks count a robot that still has a destination and fails to move. Charging and unassigned time are excluded.
+
+```bash
+python -m hiveshift.experiment
+python -m hiveshift.experiment --robots 160 --seconds 1500 --seeds 73 42 10
+python -m pytest
+python -m ruff check hiveshift tests
+```
+
+Use `python -m hiveshift.experiment --publish` with the default parameters to regenerate the local benchmark JSON and replay. This command only writes files to `web/`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Orders[Seeded backlog] --> Dispatch[NumPy assignment]
+    Dispatch --> Paths[A* route cache]
+    Paths --> Resolve[Priority inheritance and backtracking]
+    Resolve --> Check{Validate step}
+    Check -->|Safe| Commit[Commit positions and energy]
+    Check -->|Conflict| Halt[Stop run]
+    Commit --> Dispatch
+    Commit --> API[FastAPI WebSocket]
+    Commit --> Capture[Replay and benchmark]
+    API --> UI[Three.js console]
+    Capture --> UI
+```
+
+| Component | Source |
+|---|---|
+| Traversable grid, shelf faces and stations | [floor.py](hiveshift/floor.py) |
+| Shortest paths, reservations and safety checks | [planner.py](hiveshift/planner.py) |
+| Assignment, energy, runtime metrics | [engine.py](hiveshift/engine.py) |
+| Per-session socket and bounded commands | [server.py](hiveshift/server.py) |
+| Seeded runs and portable snapshots | [experiment.py](hiveshift/experiment.py) |
+| Instanced meshes and camera controls | [scene.js](web/scene.js) |
+| Dashboard and playback | [app.js](web/app.js) |
+
+### Portfolio demo and CI
+
+The checked-in `web/replay.bin` contains 180 snapshots starting at tick 90. The interactive replay lets a visitor orbit, inspect and compare results without a Python process. It cannot start new experiments. For offline distribution, build a single HTML file with Node.js 22 and npm from the repo root.
+
+```bash
+npm ci --prefix tools
+node tools/build.mjs
+```
+
+Open `dist/HiveShift.html` directly in a modern browser. The [CI workflow](.github/workflows/ci.yml) tests three Python versions and packages this HTML as an artifact. The [Pages workflow](.github/workflows/pages.yml) is manual. Select GitHub Actions as the Pages source, then run **Publish recorded demo** after pushing the repository.
+
+### Scope
+
+This is a discrete-time simulation. One cell is one metre and one tick is one simulated second. Collision checks cover cell occupancy and direct edge swaps. The model omits acceleration, localization error, payload overhang and stopping distance. An animation can interpolate between safe endpoints without modeling continuous body clearance. Dense traffic can still starve a robot. No general deadlock-free or real-world performance guarantee is assumed.
+
+Bundled libraries and fonts are covered by their [respective notices](THIRD_PARTY_NOTICES.txt).
