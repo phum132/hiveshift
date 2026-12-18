@@ -2,7 +2,9 @@
 
 **How much does the dispatch rule matter when the robots use the same path planner?** HiveShift lets you run a warehouse with up to 160 autonomous mobile robots, inspect individual decisions, and replay paired experiments.
 
-[18-second walkthrough](docs/walkthrough.mp4) · [Case study](docs/case-study.pdf) · [Raw benchmark](web/benchmark.json) · [Design notes](docs/architecture.md) · [คู่มือภาษาไทย](docs/quickstart-th.md)
+[**Launch the interactive 3D replay**](https://phum132.github.io/hiveshift/) · [18-second walkthrough](docs/walkthrough.mp4) · [Case study](docs/case-study.pdf) · [Raw benchmark](web/benchmark.json) · [Design notes](docs/architecture.md) · [คู่มือภาษาไทย](docs/quickstart-th.md)
+
+In the browser, select a robot, toggle **Heatmap** or open **Benchmark** to see how dispatch changes throughput. Run the Python simulator locally to change the fleet size and run new experiments.
 
 ![HiveShift dashboard with one hundred robots navigating a 3D warehouse](docs/overview.png)
 
