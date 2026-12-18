@@ -2,15 +2,17 @@
 
 **How much does the dispatch rule matter when the robots use the same path planner?** HiveShift lets you run a warehouse with up to 160 autonomous mobile robots, inspect individual decisions, and replay paired experiments.
 
-[**Launch the interactive 3D replay**](https://phum132.github.io/hiveshift/) · [18-second walkthrough](docs/walkthrough.mp4) · [Case study](docs/case-study.pdf) · [Raw benchmark](web/benchmark.json) · [Design notes](docs/architecture.md) · [คู่มือภาษาไทย](docs/quickstart-th.md)
+[**Launch the live 3D simulator**](https://phum132.github.io/hiveshift/) · [18-second walkthrough](docs/walkthrough.mp4) · [Case study](docs/case-study.pdf) · [Raw benchmark](web/benchmark.json) · [Design notes](docs/architecture.md) · [คู่มือภาษาไทย](docs/quickstart-th.md)
 
-In the browser, select a robot, toggle **Heatmap** or open **Benchmark** to see how dispatch changes throughput. Run the Python simulator locally to change the fleet size and run new experiments.
+Choose **New run** to simulate 1–160 robots in your browser. Set the dispatch rule and random seed, then share the updated URL to reproduce the starting conditions. Each tab runs its own simulation in a Web Worker. No installation or login is needed.
+
+Try [nearest pickup](https://phum132.github.io/hiveshift/?robots=100&policy=nearest&seed=42) and [FIFO](https://phum132.github.io/hiveshift/?robots=100&policy=fifo&seed=42) with the same 100 robots. Compare deliveries at the same simulated time. **Benchmark** shows your current run above a fixed reference table.
 
 ![HiveShift dashboard with one hundred robots navigating a 3D warehouse](docs/overview.png)
 
 In five paired runs with 100 robots, nearest-pickup dispatch completed **32.0% more orders** than FIFO. Robots also spent **12.1% more ticks waiting**. The distance traveled barely changed. This is a result for one simulated floor under continuous demand.
 
-## Try the simulator
+## Run the Python engine locally
 
 Use Python 3.11–3.13 and a browser with WebGL 2. The browser assets are bundled. No Node.js setup is needed to run the simulator.
 
@@ -32,7 +34,7 @@ For a fixed address or headless use, run `python -m hiveshift --port 8000 --no-b
 1. Select an orange robot or click a delivery event. Hit **Track robot** and watch its battery, order and target change.
 2. Toggle **Routes**. A sampled subset shows up to six planned cells, while the selected robot shows up to fourteen in white. A priority conflict can change the next move.
 3. Choose the overhead view and turn on **Heatmap**. The colors show how often cells have been occupied since tick zero. A hot spot can be a busy lane or a stationary charging robot.
-4. Open the settings icon next to **Fleet overview**, switch to FIFO and keep seed 42. Compare two runs at the same tick. The initial live view has 90 warm-up ticks. Reset and new runs start at tick zero.
+4. Open **New run** next to **Fleet overview**, switch to FIFO and keep seed 42. Compare two runs at the same tick. The initial live view has 90 warm-up ticks. Reset and shared configurations start at tick zero.
 5. Open **Benchmark** to inspect the recorded comparison or download its JSON. Playback speed affects wall time only.
 
 Drag to orbit, right-drag to pan and scroll to zoom. Press **Space** to pause and **.** to step a single tick.
@@ -93,9 +95,11 @@ flowchart LR
     Check -->|Conflict| Halt[Stop run]
     Commit --> Dispatch
     Commit --> API[FastAPI WebSocket]
-    Commit --> Capture[Replay and benchmark]
+    Commit --> Capture[Python reference data]
     API --> UI[Three.js console]
-    Capture --> UI
+    Worker[In-browser simulation] --> UI
+    Capture --> Tests[Parity tests]
+    Worker --> Tests
 ```
 
 | Component | Source |
@@ -107,17 +111,19 @@ flowchart LR
 | Seeded runs and portable snapshots | [experiment.py](hiveshift/experiment.py) |
 | Instanced meshes and camera controls | [scene.js](web/scene.js) |
 | Dashboard and playback | [app.js](web/app.js) |
+| Browser simulation and motion planning | [worker.mjs](web/worker.mjs), [engine.mjs](web/engine.mjs), [planner.mjs](web/planner.mjs) |
 
 ### Portfolio demo and CI
 
-The checked-in `web/replay.bin` contains 180 snapshots starting at tick 90. The interactive replay lets a visitor orbit, inspect and compare results without a Python process. It cannot start new experiments. For offline distribution, build a single HTML file with Node.js 22 and npm from the repo root.
+GitHub Pages and the standalone file run the JavaScript engine in a Web Worker. The local FastAPI app runs the Python engine over WebSocket. Both use the same dashboard and snapshot format. The test suite compares 180 Python snapshots in `web/replay.bin` and 30 benchmark runs with the browser engine. The snapshots are test data only. Build the standalone page using Node.js 22 and npm from the repository root.
 
 ```bash
 npm ci --prefix tools
+node --test tests/browser.mjs
 node tools/build.mjs
 ```
 
-Open `dist/HiveShift.html` directly in a modern browser. The [CI workflow](.github/workflows/ci.yml) tests three Python versions and packages this HTML as an artifact. The [Pages workflow](.github/workflows/pages.yml) is manual. Select GitHub Actions as the Pages source, then run **Publish recorded demo** after pushing the repository.
+Open `dist/HiveShift.html` directly in a modern browser with WebGL 2. The [CI workflow](.github/workflows/ci.yml) tests three Python versions and packages this HTML as an artifact. The [Pages workflow](.github/workflows/pages.yml) is manual. Select GitHub Actions as the Pages source, then run **Publish live simulator** after pushing the repository.
 
 ### Scope
 

@@ -348,6 +348,73 @@ aside {
 .head button {
   border: 1px solid #303d4a;
 }
+#settings {
+  color: var(--mint);
+  border-color: #28544f;
+  background: #142d2c;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 750;
+  gap: 6px;
+}
+#settings:hover,
+.presets button.active {
+  background: var(--mint);
+  color: #09221f;
+}
+#settings:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+aside h2 {
+  font-size: clamp(16px, 1.35vw, 19px);
+}
+#dialog:has(#config) {
+  max-width: min(94vw, 460px);
+}
+#config .fleet {
+  grid-template-columns: 1fr 90px;
+  margin-bottom: 6px;
+}
+#size {
+  text-align: center;
+  font: 500 17px Mono;
+  color: var(--mint);
+}
+#fleetRange {
+  width: 100%;
+  padding: 0;
+  margin: 6px 0;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 6px 0 22px;
+}
+.presets button {
+  border: 1px solid #324356;
+  font: 500 13px Mono;
+}
+#config .cta {
+  margin-top: 8px;
+}
+#config small {
+  display: block;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+@media (max-width: 480px) {
+  #config label {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+  #config select,
+  #config input {
+    font-size: 16px;
+  }
+}
 .numbers {
   display: grid;
   grid-template-columns: 1fr 1fr;

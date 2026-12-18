@@ -10,14 +10,8 @@ const stamp = (t) =>
     .map((v) => String(v).padStart(2, '0'))
     .join(':')
 const button = (name, run) => ($(name).onclick = run)
-const offline =
-  Boolean(window.HIVE_REPLAY) ||
-  new URLSearchParams(location.search).has('replay') ||
-  location.hostname.endsWith('github.io')
-let socket,
-  frames,
-  index = 0,
-  online = false,
+let send,
+  queuedReset,
   state,
   playing = true,
   speed = 2,
@@ -145,55 +139,80 @@ function display(s) {
 }
 function receive(s) {
   pending = false
+  if (queuedReset) {
+    const args = queuedReset
+    queuedReset = null
+    request(...args)
+    return
+  }
   if (s.error) {
+    play(false)
     error(s.error)
     return
   }
   if (s.floor) {
+    $('settings').disabled = false
+    hover(-1)
+    if (following) world.resetView($('topview').classList.contains('active'))
     selected = -1
     following = false
     $('inspector').hidden = true
   }
   state = s
-  progress = s.floor || !playing ? 1 : 0
+  progress = playing ? 0 : 1
   world.frame(s, !!s.floor)
   display(s)
   error('')
 }
 function request(reset = false, n = 100, policy = 'nearest', seed = 42, warmup = 0) {
-  if (pending) return
+  if (!send) return
+  if (pending) {
+    if (reset) queuedReset = [true, n, policy, seed, warmup]
+    return
+  }
   pending = true
-  if (online)
-    socket.send(
-      JSON.stringify(reset ? { op: 'reset', count: n, seed, policy, warmup } : { op: 'next' }),
-    )
-  else if (frames) {
-    index = reset ? 0 : (index + 1) % frames.length
-    receive(frames[index])
-  }
+  send(reset ? { op: 'reset', count: n, policy, seed, warmup } : { op: 'next' })
 }
-async function fileData(name) {
-  if (window.HIVE_REPLAY) {
-    if (name === 'benchmark.json') return window.HIVE_RESULT
-    return Uint8Array.from(atob(window.HIVE_REPLAY), (c) => c.charCodeAt(0))
+
+function startEngine(transport, name) {
+  send = transport
+  $('connection').innerHTML = '<b></b>' + name
+  const params = new URLSearchParams(location.search)
+  const read = (key, min, max, defaultValue) => {
+    const value = params.get(key)
+    return value && /^\d+$/.test(value) && +value >= min && +value <= max ? +value : defaultValue
   }
-  let r = await fetch(name)
-  return name.endsWith('.json') ? r.json() : r.arrayBuffer()
+  const count = read('robots', 1, 160, 100)
+  const seed = read('seed', 0, 999999, 42)
+  const policy = params.get('policy') === 'fifo' ? 'fifo' : 'nearest'
+  const configured = ['robots', 'seed', 'policy'].some((k) => params.has(k))
+  request(true, count, policy, seed, configured ? 0 : 90)
 }
-async function replay() {
-  if (frames) return
+function disconnect() {
+  send = null
+  queuedReset = null
   pending = false
-  online = false
-  try {
-    const data = await fileData('replay.bin')
-    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
-    frames = await new Response(stream).json()
-    $('connection').innerHTML = '<b></b>Recorded run'
-    $('settings').title = 'Replay details'
-    request(true)
-  } catch {
-    error('Replay unavailable. Start the Python server or open the standalone demo.')
-  }
+  play(false)
+  $('settings').disabled = true
+  $('connection').textContent = 'Disconnected'
+  error('Session ended. Reload to reconnect.')
+}
+function browserEngine() {
+  const url = URL.createObjectURL(new Blob([window.HIVE_WORKER], { type: 'text/javascript' }))
+  const worker = new Worker(url)
+  URL.revokeObjectURL(url)
+  worker.onmessage = (e) => receive(e.data)
+  worker.onerror = disconnect
+  startEngine((command) => worker.postMessage(command), 'Live simulation')
+}
+function pythonEngine() {
+  const socket = new WebSocket(
+    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
+  )
+  socket.onopen = () =>
+    startEngine((command) => socket.send(JSON.stringify(command)), 'Engine online')
+  socket.onmessage = (e) => receive(JSON.parse(e.data))
+  socket.onclose = disconnect
 }
 function animate(t) {
   const dt = Math.min(0.15, (t - last) / 1000)
@@ -263,35 +282,65 @@ function modal(title, body) {
 button('guide', () =>
   modal(
     'Floor controls',
-    '<p>Drag to orbit, right-drag to pan and scroll to zoom. Pick a robot to inspect its task, battery and destination. Use Track robot to follow its movement.</p><p>Space pauses playback. Press the period key for one tick. Each tick represents one simulated second.</p><p>Routes preview the next planned cells for a sample of the fleet. A selected robot gets a white route. The heatmap hides shelves to show cumulative cell occupancy since tick zero.</p><p>Blue robots collect totes. Orange robots carry them to purple dispatch docks. Mint robots reserve and use a charger. Gray robots wait for a free bay.</p><p>Throughput counts deliveries within the last 60 simulated seconds. The chart shows that rolling count over time. The run starts at tick 90. Reset starts the live engine from zero.</p>',
+    '<p>Drag to orbit, right-drag to pan and scroll to zoom. Pick a robot to inspect its task, battery and destination. Use Track robot to follow its movement.</p><p>Space pauses playback. Press the period key for one tick. Each tick represents one simulated second.</p><p>Routes preview the next planned cells for a sample of the fleet. A selected robot gets a white route. The heatmap hides shelves to show cumulative cell occupancy since tick zero.</p><p>Blue robots collect totes. Orange robots carry them to purple dispatch docks. Mint robots reserve and use a charger. Gray robots wait for a free bay.</p><p>Throughput counts deliveries within the last 60 simulated seconds. The chart shows that rolling count over time. The default view starts after 90 simulated seconds. Use New run to change the fleet, dispatch policy or seed and start from zero. Reset repeats your settings.</p>',
   ),
 )
 button('settings', () => {
-  if (!online) {
-    modal(
-      'Recorded run',
-      '<p>This demo replays 180 snapshots of a real Python simulation. It loops from tick 269 back to tick 90. The controls change playback and view.</p><p>Run the FastAPI server to start new experiments with different seeds, fleet sizes and dispatch policies.</p>',
-    )
-    return
-  }
+  if (!state || !send) return
   modal(
-    'Configure simulation',
-    '<p>Starting a new run resets this session and all its counters.</p><form id="config"><label>Fleet size<input type="number" min="1" max="160" required value="' +
+    'New simulation',
+    '<form id="config"><label class="fleet">Robots · 1 to 160<input id="size" type="number" inputmode="numeric" min="1" max="160" required value="' +
       state.n +
-      '" id="size"></label><label>Dispatch<select id="strategy"><option value="nearest">Nearest pickup</option><option value="fifo">First in, first out</option></select></label><label>Random seed<input required type="number" id="seed" min="0" max="999999" value="' +
+      '"></label>' +
+      '<input id="fleetRange" aria-label="Fleet size" type="range" min="1" max="160" value="' +
+      state.n +
+      '">' +
+      '<div class="presets">' +
+      [10, 50, 100, 160]
+        .map((n) => '<button type="button" data-count="' + n + '">' + n + '</button>')
+        .join('') +
+      '</div>' +
+      '<label>Dispatch<select id="strategy"><option value="nearest">Nearest pickup</option><option value="fifo">First in, first out</option></select></label>' +
+      '<label>Random seed<input required type="number" inputmode="numeric" id="seed" min="0" max="999999" value="' +
       state.seed +
-      '"></label><button class="cta">Start new run</button></form>',
+      '"></label>' +
+      '<small>Keep the same seed and fleet size to compare dispatch rules. Starting a run resets the clock and all counters.</small>' +
+      '<button class="cta">Start new run</button></form>',
   )
+  const size = $('size'),
+    slider = $('fleetRange')
+  const presets = document.querySelectorAll('[data-count]')
+  function sync(value) {
+    if (value !== undefined) size.value = value
+    if (size.validity.valid) slider.value = size.value
+    presets.forEach((b) => {
+      const active = +b.dataset.count === +size.value
+      b.classList.toggle('active', active)
+      b.setAttribute('aria-pressed', String(active))
+    })
+  }
+  sync()
+  size.oninput = () => sync()
+  slider.oninput = () => sync(slider.value)
+  presets.forEach((b) => (b.onclick = () => sync(b.dataset.count)))
   $('strategy').value = state.policy
   $('config').onsubmit = (e) => {
     e.preventDefault()
-    request(true, +$('size').value, $('strategy').value, +$('seed').value)
+    const n = +size.value,
+      policy = $('strategy').value,
+      seed = +$('seed').value
     $('dialog').close()
     play(true)
+    request(true, n, policy, seed)
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href)
+      url.search = new URLSearchParams({ robots: n, policy, seed })
+      history.replaceState(null, '', url)
+    }
   }
 })
 button('bench', async () => {
-  const data = await fileData('benchmark.json')
+  const data = window.HIVE_RESULT ?? (await (await fetch('benchmark.json')).json())
   const { nearest: a, fifo: b } = data.avg
   const rows = [
     ['Orders delivered', 'done'],
@@ -302,7 +351,22 @@ button('bench', async () => {
   ]
   modal(
     'Dispatch benchmark',
-    '<p>Paired runs · ' +
+    (state
+      ? '<p><strong>Current run</strong> · ' +
+        state.n +
+        ' robots · ' +
+        (state.policy === 'fifo' ? 'FIFO' : 'Nearest pickup') +
+        ' · seed ' +
+        state.seed +
+        '<br>' +
+        num(state.done) +
+        ' delivered in ' +
+        num(state.t) +
+        ' s · ' +
+        num(state.waits) +
+        ' wait ticks</p>'
+      : '') +
+      '<p>Reference runs · ' +
       data.robots +
       ' robots · ' +
       data.seconds +
@@ -319,7 +383,7 @@ button('bench', async () => {
       ((a.done / b.done - 1) * 100).toFixed(1) +
       '% more orders</strong> with ' +
       ((a.waits / b.waits - 1) * 100).toFixed(1) +
-      '% more wait ticks. Both policies use the same path planner and a continuously replenished backlog.</p><p>These are recorded results for this simulated floor. They do not change with the active session.</p><a id="raw" download="hiveshift-benchmark.json">Download raw results</a>',
+      '% more wait ticks. Both policies use the same path planner and a continuously replenished backlog.</p><p>The table uses five fixed seeds. Your current run is shown separately above.</p><a id="raw" download="hiveshift-benchmark.json">Download raw results</a>',
   )
   $('raw').href =
     'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2))
@@ -337,30 +401,13 @@ icons()
 try {
   world = createWorld($('world'), select, hover)
   requestAnimationFrame(animate)
-  if (offline) replay()
-  else {
-    socket = new WebSocket(
-      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
-    )
-    socket.onopen = () => {
-      online = true
-      $('connection').innerHTML = '<b></b>Engine online'
-      request(true, 100, 'nearest', 42, 90)
-    }
-    socket.onmessage = (e) => receive(JSON.parse(e.data))
-    socket.onclose = () => {
-      if (!online) {
-        replay()
-        return
-      }
-      online = false
-      pending = true
-      play(false)
-      $('connection').textContent = 'Disconnected'
-      error('Session ended. Reload to reconnect.')
-    }
-  }
+  if (window.HIVE_WORKER) browserEngine()
+  else pythonEngine()
 } catch (e) {
-  error('3D requires WebGL 2. Enable hardware acceleration and refresh.')
+  error(
+    world
+      ? 'Simulation unavailable. Enable web workers and refresh.'
+      : '3D requires WebGL 2. Enable hardware acceleration and refresh.',
+  )
   console.error(e)
 }

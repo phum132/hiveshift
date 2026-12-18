@@ -25,6 +25,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --prefix tools
+      - run: node --test tests/browser.mjs
       - run: node tools/build.mjs
       - uses: actions/upload-artifact@v4
         with:

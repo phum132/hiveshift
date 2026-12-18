@@ -2,6 +2,8 @@
 
 ## Keeping motion deterministic
 
+On GitHub Pages and in the single-file build, the UI sends commands to a dedicated Web Worker. The worker owns a JavaScript simulation and returns structured snapshots. The Python server uses JSON over WebSocket for the same commands. Both initialize from a seed, with identical cell ordering and random draws for the supported range. The link encodes the initial settings only. Closing the tab discards its simulation.
+
 The browser requests the next tick only after receiving the preceding snapshot. The engine has no wall-clock inputs. A local pseudorandom generator controls placement, initial charge and a sequence of pickup/drop pairs. Changing playback speed or camera angle leaves the trajectory unchanged.
 
 The 46 × 30 lattice has 16 two-sided shelving blocks, 224 possible pickup cells, 20 dispatch docks and 18 charging bays. Robot IDs are their indices in the fleet. A cell number is `z * 46 + x`. A robot may wait or move one step in a cardinal direction.
@@ -23,7 +25,7 @@ In an early 160-robot FIFO run with seed 73, a low-battery robot was repeatedly 
 
 ## Complexity and limits
 
-For V free cells and E edges, one uncached A* search costs up to O((V + E) log V) time using a heap. The grid has bounded degree. Arbitration sorts R robots in O(R log R) time. Each robot owns at most one committed destination in a tick. The dispatcher scores a backlog of B jobs for each idle robot, up to O(RB) for a dispatch pass. The console uses instanced geometry for static shelving and the moving fleet.
+For V free cells and E edges, the Python A* search costs up to O((V + E) log V) time using a heap. On this bounded-degree grid, the browser scans its small frontier in O(V²) worst-case time per uncached search. Both break ties by depth and cell ID. Arbitration sorts R robots in O(R log R) time. Each robot owns at most one committed destination in a tick. The dispatcher scores a backlog of B jobs for each idle robot, up to O(RB) for a dispatch pass. The console uses instanced geometry for static shelving and the moving fleet.
 
 A shared destination can attract a queue. Priorities reduce repeated blocking but cannot certify eventual delivery. The distance heuristic ignores racks during assignment. A useful follow-up experiment would compare it with precomputed walking distances, holding the order stream fixed and reporting upper-tail lead time and unfinished orders.
 

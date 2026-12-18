@@ -48,10 +48,19 @@ for (const n of ['mono', 'display'])
     'url(data:font/woff2;base64,' + (await b64('web/' + n + '.woff2')) + ')',
   )
 const html = await text('web/index.html')
+const worker = (
+  await build({
+    entryPoints: ['web/worker.mjs'],
+    bundle: true,
+    format: 'iife',
+    write: false,
+    minify: true,
+  })
+).outputFiles[0].text
 const pre =
-  'window.HIVE_REPLAY="' +
-  (await b64('web/replay.bin')) +
-  '"; window.HIVE_RESULT=' +
+  'window.HIVE_WORKER=' +
+  JSON.stringify(worker).replaceAll('<', '\\u003c') +
+  '; window.HIVE_RESULT=' +
   (await text('web/benchmark.json')) +
   ';'
 const result = html
@@ -60,7 +69,7 @@ const result = html
     /<script type="module" src="app.js"><\/script>/,
     () => '<script>' + pre + js.replace(/<\/script/gi, '<\\\\/script') + '</script>',
   )
-if (!result.includes('window.HIVE_REPLAY') || !result.includes('<style>'))
+if (!result.includes('window.HIVE_WORKER=') || !result.includes('<style>'))
   throw new Error('Could not inline demo')
 await mkdir('dist', { recursive: true })
 await writeFile(

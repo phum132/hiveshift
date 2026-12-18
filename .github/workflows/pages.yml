@@ -1,4 +1,4 @@
-name: Publish recorded demo
+name: Publish live simulator
 on: workflow_dispatch
 permissions:
   contents: read
@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --prefix tools
+      - run: node --test tests/browser.mjs
       - run: node tools/build.mjs
       - run: mv dist/HiveShift.html dist/index.html
       - uses: actions/upload-pages-artifact@v3
